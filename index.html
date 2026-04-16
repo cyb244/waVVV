@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>waVVV - 3DGS Viewer</title>
+  <link rel="stylesheet" href="/src/style.css" />
+</head>
+<body>
+  <div id="app">
+
+    <!-- ===== Toolbar ===== -->
+    <header id="toolbar">
+      <div class="toolbar-left">
+        <div class="app-brand">
+          <span class="brand-name">waVVV</span>
+          <span class="brand-sub">3DGS Viewer</span>
+        </div>
+        <button id="btn-load" class="btn btn-primary">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7v13h18V7"/><path d="M3 7l4-4h10l4 4"/><path d="M12 12v6M9 15l3 3 3-3"/></svg>
+          3DGSファイルを開く
+        </button>
+        <input type="file" id="file-input" accept=".splat,.ply,.ksplat" hidden />
+      </div>
+      <div class="toolbar-right">
+        <button id="btn-annotate" class="btn btn-icon-label" disabled title="クリックでアノテーションを配置するモードの切り替え">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21c0 0-7-6.25-7-11a7 7 0 1 1 14 0c0 4.75-7 11-7 11z"/><circle cx="12" cy="10" r="2"/></svg>
+          アノテーション追加
+        </button>
+        <div class="toolbar-divider"></div>
+        <button id="btn-export" class="btn btn-icon-label" disabled title="アノテーションをJSONファイルにエクスポート">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          エクスポート
+        </button>
+        <button id="btn-import" class="btn btn-icon-label" title="JSONファイルからアノテーションをインポート">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          インポート
+        </button>
+        <input type="file" id="import-input" accept=".json" hidden />
+      </div>
+    </header>
+
+    <!-- ===== Main Area ===== -->
+    <main id="main-content">
+
+      <!-- 3D Viewer -->
+      <div id="viewer-wrap">
+        <div id="viewer-container"></div>
+
+        <!-- Overlay: annotation HTML pins (updated each frame) -->
+        <div id="annotation-overlay"></div>
+
+        <!-- Placeholder shown before file is loaded -->
+        <div id="viewer-placeholder">
+          <div class="placeholder-card">
+            <svg class="placeholder-icon" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="1.5">
+              <rect x="4" y="16" width="56" height="40" rx="4"/>
+              <path d="M4 24h56"/>
+              <path d="M20 8h24"/>
+              <circle cx="32" cy="40" r="10"/>
+              <path d="M32 34v6M29 40h6"/>
+            </svg>
+            <p class="placeholder-title">3DGSファイルを読み込む</p>
+            <p class="placeholder-desc">対応形式: .splat &nbsp;/&nbsp; .ply &nbsp;/&nbsp; .ksplat</p>
+            <button class="btn btn-primary" id="btn-load-placeholder">ファイルを選択</button>
+          </div>
+        </div>
+
+        <!-- Annotation mode indicator -->
+        <div id="annotate-hint" class="hidden">
+          クリックしてアノテーションを配置 &nbsp;&mdash;&nbsp; <button id="btn-cancel-annotate" class="hint-cancel">キャンセル</button>
+        </div>
+      </div>
+
+      <!-- Annotation Panel -->
+      <aside id="annotation-panel">
+        <div class="panel-header">
+          <h2>アノテーション</h2>
+          <span id="annotation-count" class="count-badge">0</span>
+        </div>
+        <div id="annotation-list">
+          <p class="empty-state">アノテーションはありません<br/><small>3DGSを読み込み後、アノテーション追加ボタンをクリックしてシーン上に配置できます。</small></p>
+        </div>
+      </aside>
+
+    </main>
+
+  </div><!-- /#app -->
+
+  <!-- ===== Annotation Modal ===== -->
+  <div id="modal-backdrop" class="hidden" role="dialog" aria-modal="true" aria-labelledby="modal-heading">
+    <div id="annotation-modal">
+      <div class="modal-header">
+        <h3 id="modal-heading">アノテーション</h3>
+        <button id="modal-close" class="btn-icon-only" aria-label="閉じる">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label for="field-title">タイトル</label>
+          <input type="text" id="field-title" placeholder="タイトルを入力" maxlength="100" />
+        </div>
+        <div class="form-group">
+          <label for="field-comment">コメント</label>
+          <textarea id="field-comment" placeholder="コメントを入力" rows="5"></textarea>
+        </div>
+        <div class="form-group">
+          <label>添付ファイル <small>（写真・PDF）</small></label>
+          <div class="attachment-drop-zone" id="attachment-drop-zone">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            <span>ここにドロップ または <button class="link-btn" id="btn-attach">ファイルを選択</button></span>
+            <small>PNG / JPG / GIF / PDF &mdash; 各 10MB まで</small>
+          </div>
+          <input type="file" id="attachment-input" accept="image/*,.pdf" multiple hidden />
+          <div id="attachment-preview"></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="modal-delete" class="btn btn-danger hidden">削除</button>
+        <div class="modal-footer-right">
+          <button id="modal-cancel" class="btn btn-ghost">キャンセル</button>
+          <button id="modal-save" class="btn btn-primary">保存</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== Loading Overlay ===== -->
+  <div id="loading-overlay" class="hidden">
+    <div class="loading-box">
+      <div class="spinner"></div>
+      <p id="loading-message">3DGSファイルを読み込み中...</p>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
